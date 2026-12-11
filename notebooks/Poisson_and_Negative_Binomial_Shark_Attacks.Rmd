@@ -1,0 +1,199 @@
+---
+title: "STA 3010A week 8"
+author: "stephen 667917"
+date: "2025-03-04"
+output: html_document
+editor_options: 
+  markdown: 
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+
+Logistic regression is one of many types of Generalized Linear Models (GLMs) used in practice.
+
+## Shark Attack Data
+
+The dataset `sharks.csv` contains data about shark attacks in South Africa, downloaded from [The Global Shark Attack File](http://www.sharkattackfile.net/incidentlog.htm).
+
+```{r load_data}
+#library(readxl)
+
+sharks <- read.csv("/Users/stephen/Downloads/sharks.csv")
+
+sharks
+```
+
+## Number of Attacks per Year
+
+```{r aggregate_attacks}
+attacks <- aggregate( Type ~ Year, data = sharks, FUN = length)
+attacks <- subset(attacks, Year >= 1960)
+```
+
+## Visualization of Attacks
+
+```{r plot_attacks, echo=FALSE}
+library(ggplot2)
+ggplot(attacks, aes(Year, Type)) +
+  geom_point() +
+  ylab("Number of attacks")
+geom_line(data = attacks, aes(x = Year, y = at_pred), color = "green")
+
+```
+
+## Poisson Regression Model
+
+```{r poisson_regression}
+m <- glm(Type ~ Year, data = attacks, family = poisson)
+summary(m)
+```
+
+## Interpretation
+
+When `X` increases by 1 unit, the percent change in `Y` is:
+
+type `r (exp(coef(m)[2]) - 1) * 100`%
+
+## Model Fit Visualization
+
+```{r plot_model_fit}
+attacks_pred <- data.frame(Year = attacks$Year, at_pred = predict(m, type = "response"))
+ggplot(attacks, aes(Year, Type)) +
+  geom_point() +
+  ylab("Number of attacks") +
+  geom_line(data = attacks_pred, aes(x = Year, y = at_pred), colour = "red")
+```
+
+## Model Diagnostics
+
+```{r diagnostics}
+install.packages("arm")
+library(arm)
+binnedplot(predict(m, type = "response"), residuals(m, type = "response"))
+```
+
+## Overdispersion Test
+
+```{r overdispersion_test}
+install.packages("AER" )
+library(AER)
+dispersiontest(m, trafo = 1)
+```
+
+## Negative Binomial Regression
+
+```{r negative_binomial}
+library(MASS)
+m_nb <- glm.nb(Type ~ Year, data = attacks)
+summary(m_nb)
+```
+
+## Model Comparison
+
+```{r compare_models}
+attacks_pred_nb <- data.frame(Year = attacks$Year, at_pred = predict(m_nb, type = "response"))
+ggplot(attacks, aes(Year, Type)) +
+  geom_point() +
+  ylab("Number of attacks") +
+  geom_line(data = attacks_pred, aes(x = Year, y = at_pred), colour = "red") +
+  geom_line(data = attacks_pred_nb, aes(x = Year, y = at_pred), colour = "blue", linetype = "dashed")
+```
+
+## Conclusion
+
+If overdispersion is detected, a negative binomial regression model may provide better results.
+
+END
+
+########################################################################################################## 
+
+MODELING RATES
+
+Poisson regression models, and related models like negative binomial regression, can not only be used to model count data.
+They can also be used to model rate data, such as the numberof cases per capita or the number of cases per unit area.
+
+```{r}
+library(MASS) 
+?ships 
+View(ships)
+```
+
+```{r}
+ships <- ships[ships$service != 0,]
+
+```
+
+In the Poisson regression model you used below:
+
+incidents \~ type + offset(log(service))
+
+where:\
+- **incidents** is the count outcome (dependent variable).\
+- **type** is the categorical predictor (independent variable).\
+- **service** is included as an **offset** (log-transformed), which adjusts for varying levels of exposure.
+
+Now, regarding Ni (service rate) and ui (rate):
+
+1.  **Ni (service rate)**:
+    -   In your model, **service** is used in the offset, meaning it's the **exposure term**.\
+    -   It represents the **total amount of observation time or coverage** for each case (e.g., total operating time of the ship).
+    -   This allows the model to estimate **rates rather than raw counts**.
+2.  **ui (rate)**:
+    -   The Poisson model estimates the **incident rate per unit of service**.\
+
+    -   Mathematically, the expected count of incidents Yi follows:
+
+        log(E[Yi]) = ß0 + ß1 • typei + log(Ni)
+
+        which simplifies to:
+
+        E[Yi] = Ni • e\^(ß0 + ß1 • typei)
+
+    -   Here, ui = e\^(ß0 + ß1 • typei) is the **incident rate per unit of service** (i.e., per ship operating time).
+
+### **Summary**
+
+-   Ni (service rate) is the **exposure term** (the denominator in rate calculations).\
+-   ui is the estimated **incident rate per unit of exposure**.\
+-   The **offset(log(service))** ensures that the model estimates rates instead of raw counts.
+
+Would you like a more detailed breakdown with examples?
+
+Then, we fit the model using glm and offset
+
+```{r}
+m <- glm(incidents ~ type + offset(log(service)),
+data = ships, 
+family = poisson) 
+summary(m)
+```
+
+## Where:
+
+Ni​ (service rate) is the exposure term (the denominator in rate calculations).
+ui​ is the estimated incident rate per unit of exposure.
+The offset(log(service)) ensures that the model estimates rates instead of raw counts.
+
+## Key Takeaways:
+
+The intercept (-5.42) represents the log rate of incidents for the reference category (likely ship type A).
+Ship type B has a significant negative coefficient (-0.8837, \*\**), meaning it has a lower incident rate than type A. Ship type C also has a significant negative coefficient (-0.8260,* ), but with weaker significance (p = 0.0116).
+Ship types D and E are not statistically significant (p \> 0.05), meaning their effects on incident rates are not strongly different from type A.
+
+```{r}
+exp(coef(m))
+```
+
+## Interpretation of Rate Ratios:
+
+A rate ratio \< 1 means fewer incidents compared to the reference category.
+A rate ratio \> 1 means more incidents compared to the reference category.
+Ship type B has a 41.33% of the incident rate of type A (significantly lower).
+Ship type C has a 43.78% of the incident rate of type A (also lower).
+Ship type D has a 86.43% of the incident rate of type A, but the difference is not statistically significant.
+Ship type E has a 40.9% increase in incident rate compared to type A, but this result is not statistically significant.

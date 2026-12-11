@@ -1,0 +1,54 @@
+---
+title: "Assignment Modeling Rates"
+author: "Stephen 667917"
+date: "2025-03-06"
+output:
+  pdf_document: default
+  html_document: default
+editor_options:
+  markdown:
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+MODELING RATES ASSIGNMENT
+
+```{r}
+library(MASS) 
+?ships 
+View(ships)
+```
+
+```{r}
+ships <- ships[ships$service != 0,]
+
+```
+
+```{r}
+m <- glm(incidents ~ type + offset(log(service)),
+data = ships, 
+family = poisson) 
+summary(m)
+```
+
+## Takeaways:
+
+The intercept (-5.42) represents the log rate of incidents for the reference category (likely ship type A).
+Ship type B has a significant negative coefficient (-0.8837, \*\**), meaning it has a lower incident rate than type A. Ship type C also has a significant negative coefficient (-0.8260,* ), but with weaker significance (p = 0.0116).
+Ship types D and E are not statistically significant (p \> 0.05), meaning their effects on incident rates are not strongly different from type A.
+
+```{r}
+exp(coef(m))
+```
+
+## Interpretation of Rate Ratios:
+
+A rate ratio \< 1 means fewer incidents compared to the reference category.
+A rate ratio \> 1 means more incidents compared to the reference category.
+Ship type B has a 41.33% of the incident rate of type A (significantly lower).
+Ship type C has a 43.78% of the incident rate of type A (also lower).
+Ship type D has a 86.43% of the incident rate of type A, but the difference is not statistically significant.
+Ship type E has a 40.9% increase in incident rate compared to type A, but this result is not statistically significant.

@@ -1,0 +1,17 @@
+# R
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+.Rapp.history
+/*_cache/
+/*_files/
+*.knit.md
+*.utf8.md
+.DS_Store
+# Large / private data should not be committed
+data/*.csv
+data/*.xlsx
+!data/synthetic_*.csv
+*.h5
